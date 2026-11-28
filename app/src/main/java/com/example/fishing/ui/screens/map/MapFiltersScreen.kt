@@ -1,7 +1,6 @@
 package com.example.fishing.ui.screens.map
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +19,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -47,12 +49,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -74,10 +76,13 @@ import com.example.fishing.ui.components.ContentWidths
 import com.example.fishing.ui.components.SectionGroup
 import com.example.fishing.ui.theme.FishingTheme
 import com.example.fishing.viewmodel.filter.ReportFilters
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 
 /**
  * Map filter screen: a draft is edited locally and only reaches the map when
- * the check action is pressed. Back discards the draft.
+ * the check action is pressed. Back discards the draft. The draft is saveable,
+ * so rotation and process death do not lose in-progress changes.
  */
 @Composable
 fun MapFiltersScreen(
@@ -106,7 +111,9 @@ internal fun MapFiltersContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var draft by remember(initialFilters) { mutableStateOf(initialFilters) }
+    var draft by rememberSaveable(initialFilters, stateSaver = ReportFiltersSaver) {
+        mutableStateOf(initialFilters)
+    }
     val hasChanges = draft != initialFilters
 
     Scaffold(
@@ -124,8 +131,8 @@ internal fun MapFiltersContent(
                 },
                 actions = {
                     IconButton(
-                        onClick = { draft = ReportFilters() },
-                        enabled = draft.isActive,
+                        onClick = { draft = draft.withMapFiltersCleared() },
+                        enabled = draft.hasMapFilters,
                         modifier = Modifier.testTag("map_filters_reset")
                     ) {
                         Icon(
@@ -161,7 +168,10 @@ internal fun MapFiltersContent(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                SectionGroup(showDivider = false) {
+                SectionGroup(
+                    title = stringResource(R.string.map_filter_fish_label),
+                    showDivider = false
+                ) {
                     FishFilterField(
                         species = species,
                         selectedFish = draft.selectedFish,
@@ -234,10 +244,26 @@ internal fun MapFiltersContent(
             }
         }
     }
-
 }
 
 private const val MAX_SELECTED_FISH = 3
+
+/** The filters this screen owns; the map ignores report-list-only fields. */
+private val ReportFilters.hasMapFilters: Boolean
+    get() = isOwnOnly || isTrophySelected || isPaidSelected ||
+        selectedFish.isNotEmpty() || selectedMethods.isNotEmpty()
+
+/**
+ * Reset clears only what this screen edits, so fields owned by the report list
+ * (favourites) are not silently dropped from the shared [ReportFilters].
+ */
+private fun ReportFilters.withMapFiltersCleared(): ReportFilters = copy(
+    isOwnOnly = false,
+    isTrophySelected = false,
+    isPaidSelected = false,
+    selectedFish = emptyList(),
+    selectedMethods = emptySet()
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -250,13 +276,31 @@ private fun FishFilterField(
     val searchLabel = stringResource(R.string.search)
     val limitReached = selectedFish.size >= MAX_SELECTED_FISH
     val fieldShape = RoundedCornerShape(8.dp)
-    val focusRequester = remember { FocusRequester() }
     val scrollState = rememberScrollState()
     var expanded by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
+    // rememberTextFieldState is rememberSaveable-backed, so the typed query
+    // survives configuration changes and process death on its own.
+    val textState = rememberTextFieldState()
+    val query = textState.text.toString()
 
     val results = remember(query, species) {
         if (query.isBlank()) species else searchFishSpecies(query, species)
+    }
+
+    // Typing reopens the menu after an explicit dismiss. The first emission is
+    // the restored text, and it must not open the menu on its own.
+    LaunchedEffect(textState) {
+        snapshotFlow { textState.text }
+            .drop(1)
+            .collect { expanded = true }
+    }
+
+    // Chips and the input share one horizontally scrolling row. Once the row
+    // overflows, keep the caret and a freshly added chip in view instead of
+    // leaving them off-screen to the right.
+    LaunchedEffect(selectedFish.size, query) {
+        snapshotFlow { scrollState.maxValue }.first { it > 0 }
+        scrollState.animateScrollTo(scrollState.maxValue)
     }
 
     ExposedDropdownMenuBox(
@@ -267,12 +311,8 @@ private fun FishFilterField(
             .padding(horizontal = 16.dp)
     ) {
         BasicTextField(
-            value = query,
-            onValueChange = { text ->
-                query = text
-                expanded = true
-            },
-            singleLine = true,
+            state = textState,
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 color = MaterialTheme.colorScheme.onSurface
             ),
@@ -280,11 +320,11 @@ private fun FishFilterField(
             modifier = Modifier
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true)
                 .fillMaxWidth()
-                .focusRequester(focusRequester)
+                .testTag("map_filter_fish_field")
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown &&
                         event.key == Key.Backspace &&
-                        query.isEmpty() &&
+                        textState.text.isEmpty() &&
                         selectedFish.isNotEmpty()
                     ) {
                         onToggle(selectedFish.last())
@@ -293,7 +333,7 @@ private fun FishFilterField(
                         false
                     }
                 },
-            decorationBox = { innerTextField ->
+            decorator = { innerTextField ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -304,8 +344,6 @@ private fun FishFilterField(
                             color = MaterialTheme.colorScheme.outlineVariant,
                             shape = fieldShape
                         )
-                        .testTag("map_filter_fish_field")
-                        .clickable { focusRequester.requestFocus() }
                         .padding(horizontal = 16.dp, vertical = 0.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -372,7 +410,7 @@ private fun FishFilterField(
                 selected = selectedFish.isEmpty() && query.isBlank(),
                 onClick = {
                     onClear()
-                    query = ""
+                    textState.clearText()
                 },
                 selectedLeadingIcon = { SelectedCheckIcon() },
                 contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
@@ -391,13 +429,13 @@ private fun FishFilterField(
                     enabled = selectedFish.any { it.sameAs(candidate) } || !limitReached,
                     onClick = {
                         onToggle(candidate)
-                        query = ""
+                        textState.clearText()
                     },
                     selectedLeadingIcon = { SelectedCheckIcon() },
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
                 )
             }
-            if (results.isEmpty()) {
+            if (query.isNotBlank() && results.isEmpty()) {
                 Text(
                     text = stringResource(R.string.map_filter_fish_not_found),
                     style = MaterialTheme.typography.bodyMedium,
@@ -407,7 +445,7 @@ private fun FishFilterField(
             }
             if (limitReached) {
                 Text(
-                    text = stringResource(R.string.map_filter_fish_limit),
+                    text = stringResource(R.string.map_filter_fish_limit, MAX_SELECTED_FISH),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -464,7 +502,7 @@ private fun FilterChipRow(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(0.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         content()
     }

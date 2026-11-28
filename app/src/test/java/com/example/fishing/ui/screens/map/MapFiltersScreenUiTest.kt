@@ -1,18 +1,23 @@
 package com.example.fishing.ui.screens.map
 
 import android.app.Application
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
 import com.example.fishing.model.FishSpecies
 import com.example.fishing.model.FishingMethod
 import com.example.fishing.model.SelectedFish
@@ -125,6 +130,110 @@ class MapFiltersScreenUiTest {
         composeRule.onNodeWithText("Платный водоем").assertIsNotSelected()
         composeRule.onNodeWithTag("map_filters_apply").assertIsNotEnabled()
         composeRule.onNodeWithTag("map_filters_reset").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `reset clears only the filters the map screen edits`() {
+        var applied: ReportFilters? = null
+        setContent(
+            initialFilters = ReportFilters(
+                isFavoritesSelected = true,
+                isTrophySelected = true
+            ),
+            onApply = { applied = it }
+        )
+
+        composeRule.onNodeWithTag("map_filters_reset").assertIsEnabled()
+        composeRule.onNodeWithTag("map_filters_reset").performClick()
+        composeRule.onNodeWithText("Трофей").assertIsNotSelected()
+
+        composeRule.onNodeWithTag("map_filters_reset").assertIsNotEnabled()
+        composeRule.onNodeWithTag("map_filters_apply").performClick()
+
+        // Favourites belong to the report list; reset must not drop them.
+        assertEquals(ReportFilters(isFavoritesSelected = true), applied)
+    }
+
+    @Test
+    fun `draft survives state restoration`() {
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent {
+            FishingTheme(darkTheme = false, dynamicColor = false) {
+                MapFiltersContent(
+                    initialFilters = ReportFilters(),
+                    species = species,
+                    onApply = {},
+                    onBack = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Мои отчёты").performClick()
+        composeRule.onNodeWithText("Спиннинг").performClick()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText("Мои отчёты").assertIsSelected()
+        composeRule.onNodeWithText("Спиннинг").assertIsSelected()
+        composeRule.onNodeWithTag("map_filters_apply").assertIsEnabled()
+    }
+
+    @Test
+    fun `typed fish query survives state restoration`() {
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent {
+            FishingTheme(darkTheme = false, dynamicColor = false) {
+                MapFiltersContent(
+                    initialFilters = ReportFilters(),
+                    species = species,
+                    onApply = {},
+                    onBack = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("map_filter_fish_field").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("щу")
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNode(hasSetTextAction()).assertTextContains("щу")
+    }
+
+    @Test
+    fun `tapping a fish chip removes it`() {
+        setContent(
+            initialFilters = ReportFilters(
+                selectedFish = listOf(SelectedFish("Щука", "esox_lucius"))
+            )
+        )
+
+        composeRule
+            .onNodeWithTag("fish_chip_esox_lucius", useUnmergedTree = true)
+            .performClick()
+
+        composeRule
+            .onNodeWithTag("fish_chip_esox_lucius", useUnmergedTree = true)
+            .assertDoesNotExist()
+        composeRule.onNodeWithTag("map_filters_apply").assertIsEnabled()
+    }
+
+    @Test
+    fun `backspace on an empty query removes the last fish chip`() {
+        setContent(
+            initialFilters = ReportFilters(
+                selectedFish = listOf(SelectedFish("Щука", "esox_lucius"))
+            )
+        )
+
+        composeRule.onNodeWithTag("map_filter_fish_field").performClick()
+        composeRule.onNode(hasSetTextAction()).performKeyInput {
+            pressKey(Key.Backspace)
+        }
+
+        composeRule
+            .onNodeWithTag("fish_chip_esox_lucius", useUnmergedTree = true)
+            .assertDoesNotExist()
     }
 
     @Test
