@@ -46,7 +46,11 @@ data object ReportListSearchRoute : NavKey
 
 /** Place search opened from the map tab or from the fishing location editor. */
 @Serializable
-data class LocationSearchRoute(val fromWaterEdit: Boolean = false) : NavKey
+data class LocationSearchRoute(
+    val fromWaterEdit: Boolean = false,
+    val biasLatitude: Double? = null,
+    val biasLongitude: Double? = null
+) : NavKey
 
 // --- Report creation flow ---
 

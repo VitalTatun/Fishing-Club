@@ -1,6 +1,8 @@
 package com.example.fishing.ui.map
 
 import android.graphics.Color
+import com.example.fishing.data.geo.GeoPolygon
+import com.example.fishing.data.geo.PlaceGeometry
 import com.example.fishing.model.GeoPoint
 import com.example.fishing.model.MapBounds
 import org.maplibre.android.maps.Style
@@ -18,9 +20,9 @@ import org.maplibre.geojson.Point
 import org.maplibre.geojson.Polygon
 
 /**
- * Highlighted area from the location search: a filled polygon for a water
- * body, or a line for a river. Only the selected object is shown here; search
- * results themselves stay in the list for the first version.
+ * Highlighted area from the location search: polygons with holes for lakes and
+ * reservoirs, lines for rivers. Each polygon is a separate feature so a
+ * MultiPolygon does not turn its second part into a hole.
  */
 internal object MapSearchLayer {
 
@@ -51,38 +53,49 @@ internal object MapSearchLayer {
         )
     }
 
-    fun update(style: Style, points: List<GeoPoint>?) {
+    fun update(style: Style, geometry: PlaceGeometry?) {
         val source = style.getSourceAs<GeoJsonSource>(MapStyle.SOURCE_HIGHLIGHTED_AREA) ?: return
-        val feature = feature(points)
-        source.setGeoJson(
-            if (feature == null) {
-                FeatureCollection.fromFeatures(emptyList())
-            } else {
-                FeatureCollection.fromFeature(feature)
+        source.setGeoJson(FeatureCollection.fromFeatures(features(geometry)))
+    }
+
+    internal fun features(geometry: PlaceGeometry?): List<Feature> {
+        if (geometry == null) return emptyList()
+        return buildList {
+            geometry.polygons.forEach { polygon ->
+                toFeature(polygon)?.let(::add)
             }
+            geometry.lines.forEach { line ->
+                val points = line.toPoints()
+                if (points.size >= 2) {
+                    add(Feature.fromGeometry(LineString.fromLngLats(points.toMutableList())))
+                }
+            }
+        }
+    }
+
+    private fun toFeature(polygon: GeoPolygon): Feature? {
+        val outer = polygon.outer.toPoints()
+        if (outer.size < 3) return null
+        val holes = polygon.holes
+            .map { it.toPoints() }
+            .filter { it.size >= 3 }
+        return Feature.fromGeometry(
+            Polygon.fromOuterInner(
+                LineString.fromLngLats(outer.toMutableList()),
+                holes.map { LineString.fromLngLats(it.toMutableList()) }
+            )
         )
     }
 
-    fun feature(points: List<GeoPoint>?): Feature? {
-        if (points == null || points.size < 2) return null
-        val geometry = if (points.size >= 3) {
-            val ring = if (points.first() == points.last()) points else points + points.first()
-            val ringPoints = ring.map {
-                Point.fromLngLat(it.longitude, it.latitude)
-            }.toMutableList()
-            Polygon.fromLngLats(mutableListOf(ringPoints))
-        } else {
-            LineString.fromLngLats(
-                points.map {
-                    Point.fromLngLat(it.longitude, it.latitude)
-                }.toMutableList()
-            )
-        }
-        return Feature.fromGeometry(geometry)
+    private fun List<GeoPoint>.toPoints(): List<Point> = map { point ->
+        Point.fromLngLat(point.longitude, point.latitude)
     }
 
-    /** Extent of a highlighted area, used for camera fitting in MAP-02e. */
-    fun bounds(points: List<GeoPoint>): MapBounds? {
+    /** Kept for callers that want the highlighted extent without the geometry. */
+    fun bounds(geometry: PlaceGeometry): MapBounds? {
+        val points = geometry.polygons.flatMap { polygon ->
+            polygon.outer + polygon.holes.flatten()
+        } + geometry.lines.flatten()
         if (points.isEmpty()) return null
         return MapBounds(
             south = points.minOf { it.latitude },

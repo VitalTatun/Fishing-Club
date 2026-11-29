@@ -41,6 +41,7 @@ import com.example.fishing.R
 import com.example.fishing.model.FishingMethod
 import com.example.fishing.model.FishingType
 import com.example.fishing.model.GeoPoint
+import com.example.fishing.model.MapFocus
 import com.example.fishing.model.MarkerDomain
 import com.example.fishing.ui.map.MapLibreController
 import com.example.fishing.ui.map.MapLibreMapView
@@ -148,7 +149,7 @@ fun FishingLocationScreen(
                 initialCenterLat = startPoint?.latitude,
                 initialCenterLng = startPoint?.longitude,
                 initialZoom = 15.0,
-                requestedLocation = searchLocation,
+                requestedFocus = searchLocation?.let { MapFocus(it, zoom = 15.0) },
                 recenterOnFirstFix = startPoint == null && searchLocation == null,
                 onMapClick = { selectedLocation = it },
                 trophyColor = FishingTheme.colors.trophyYellow.toArgb(),

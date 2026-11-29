@@ -17,8 +17,10 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.example.fishing.data.geo.PlaceGeometry
 import com.example.fishing.model.GeoPoint
 import com.example.fishing.model.MapBounds
+import com.example.fishing.model.MapFocus
 import com.example.fishing.model.MarkerDomain
 import com.example.fishing.ui.components.MarkerShape
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -77,11 +79,11 @@ fun MapLibreMapView(
         MapStyle.DEFAULT_CENTER_LAT,
         MapStyle.DEFAULT_CENTER_LNG
     ),
-    highlightedPolygon: List<GeoPoint>? = null,
-    requestedLocation: GeoPoint? = null,
+    highlightedArea: PlaceGeometry? = null,
+    requestedFocus: MapFocus? = null,
     /** Called for any tap that did not open a marker; used by the point picker. */
     onMapClick: ((GeoPoint) -> Unit)? = null,
-    onRequestedLocationHandled: () -> Unit = {},
+    onRequestedFocusHandled: () -> Unit = {},
     /** First start without a saved camera: centre on the last known fix. */
     recenterOnFirstFix: Boolean = false,
     onCameraIdle: (center: GeoPoint, zoom: Double, bounds: MapBounds) -> Unit = { _, _, _ -> },
@@ -219,7 +221,7 @@ fun MapLibreMapView(
         }
     }
 
-    LaunchedEffect(loadedStyle, markers, selectedMarkerId, selectedMarkerDotStyle, highlightedPolygon) {
+    LaunchedEffect(loadedStyle, markers, selectedMarkerId, selectedMarkerDotStyle, highlightedArea) {
         val style = loadedStyle ?: return@LaunchedEffect
         ensureLayers(style, iconBitmaps, regularColor)
         updateSources(
@@ -227,7 +229,7 @@ fun MapLibreMapView(
             markers = markers,
             selectedMarkerId = selectedMarkerId,
             selectedMarkerDotStyle = selectedMarkerDotStyle,
-            highlightedPolygon = highlightedPolygon
+            highlightedArea = highlightedArea
         )
     }
 
@@ -243,10 +245,15 @@ fun MapLibreMapView(
         }
     }
 
-    LaunchedEffect(requestedLocation) {
-        val request = requestedLocation ?: return@LaunchedEffect
-        controller.animateTo(request, 13.0)
-        onRequestedLocationHandled()
+    LaunchedEffect(requestedFocus) {
+        val focus = requestedFocus ?: return@LaunchedEffect
+        val bounds = focus.bounds
+        if (bounds != null) {
+            controller.fit(bounds)
+        } else {
+            controller.animateTo(focus.point, focus.zoom)
+        }
+        onRequestedFocusHandled()
     }
 
     AndroidView(
@@ -414,7 +421,7 @@ private fun updateSources(
     markers: List<MarkerDomain>,
     selectedMarkerId: UUID?,
     selectedMarkerDotStyle: Boolean,
-    highlightedPolygon: List<GeoPoint>?
+    highlightedArea: PlaceGeometry?
 ) {
     val publicMarkers = markers.filter { it.isPublic }
     val ownMarkers = markers.filterNot { it.isPublic }
@@ -446,5 +453,5 @@ private fun updateSources(
         iconAnchor(if (selectedMarkerDotStyle) "center" else "bottom")
     )
 
-    MapSearchLayer.update(style, highlightedPolygon)
+    MapSearchLayer.update(style, highlightedArea)
 }

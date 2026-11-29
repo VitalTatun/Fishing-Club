@@ -5,7 +5,7 @@ import com.example.fishing.model.PendingReportUpload
 import com.example.fishing.model.ReportSortOrder
 import com.example.fishing.model.ReportUploadNotice
 import com.example.fishing.viewmodel.HomeUiState
-import com.example.fishing.model.GeoPoint
+import com.example.fishing.data.geo.PlaceGeometry
 import java.util.UUID
 
 data class MainUiState(
@@ -18,7 +18,7 @@ data class MainUiState(
     val mapIsLoading: Boolean = false,
     val mapIsRefreshing: Boolean = false,
     val mapErrorMessage: String? = null,
-    val highlightedPolygon: List<GeoPoint>? = null,
+    val highlightedArea: PlaceGeometry? = null,
     val currentSortOrder: ReportSortOrder = ReportSortOrder.BY_FISHING_TIME,
     val userEmail: String? = null,
     val userName: String? = null,

@@ -48,6 +48,7 @@ import com.example.fishing.data.FishingRepository
 import com.example.fishing.data.AuthRepository
 import kotlinx.coroutines.launch
 import com.example.fishing.model.GeoPoint
+import com.example.fishing.model.MapFocus
 import java.util.*
 
 @Composable
@@ -184,7 +185,12 @@ fun FishingNavHost(
                         if (selectedTab == 0) {
                             navigator.navigate(ReportListSearchRoute)
                         } else {
-                            navigator.navigate(LocationSearchRoute())
+                            navigator.navigate(
+                                LocationSearchRoute(
+                                    biasLatitude = viewModel.mapLastCenterLat,
+                                    biasLongitude = viewModel.mapLastCenterLon
+                                )
+                            )
                         }
                     },
                     onMapFiltersClick = {
@@ -261,25 +267,47 @@ fun FishingNavHost(
                 val locationSearchViewModel: LocationSearchViewModel = hiltViewModel()
                 val locationSearchUiState by locationSearchViewModel.uiState.collectAsStateWithLifecycle()
 
-                LocationSearchScreen(
-                    state = locationSearchUiState,
-                    onQueryChange = locationSearchViewModel::onQueryChanged,
-                    onRetry = locationSearchViewModel::retry,
-                    onLocationSelected = { point, _, polygon ->
+                LaunchedEffect(route.biasLatitude, route.biasLongitude) {
+                    val bias = if (route.biasLatitude != null && route.biasLongitude != null) {
+                        GeoPoint(route.biasLatitude, route.biasLongitude)
+                    } else {
+                        null
+                    }
+                    locationSearchViewModel.setBias(bias)
+                }
+
+                LaunchedEffect(locationSearchViewModel) {
+                    locationSearchViewModel.selections.collect { selection ->
                         if (route.fromWaterEdit) {
+                            selection.name?.let { name ->
+                                createReportViewModel.formWaterName = name
+                            }
                             navigator.replaceCurrentAndPrevious(
                                 FishingLocationRoute(
-                                    searchLatitude = point.latitude,
-                                    searchLongitude = point.longitude
+                                    searchLatitude = selection.point.latitude,
+                                    searchLongitude = selection.point.longitude
                                 )
                             )
                         } else {
                             viewModel.selectTab(1)
-                            viewModel.requestMapLocation(point)
-                            viewModel.setHighlightedPolygon(polygon)
+                            viewModel.requestMapFocus(
+                                MapFocus(
+                                    point = selection.point,
+                                    bounds = selection.bbox,
+                                    zoom = 14.0
+                                )
+                            )
+                            viewModel.setHighlightedArea(selection.geometry)
                             navigator.popBackStack()
                         }
-                    },
+                    }
+                }
+
+                LocationSearchScreen(
+                    state = locationSearchUiState,
+                    onQueryChange = locationSearchViewModel::onQueryChanged,
+                    onRetry = locationSearchViewModel::retry,
+                    onTargetSelected = locationSearchViewModel::onTargetSelected,
                     onBack = { navigator.popBackStack() }
                 )
             }
@@ -347,7 +375,14 @@ fun FishingNavHost(
                         navigator.popBackStack()
                     },
                     onSearchClick = {
-                        navigator.navigate(LocationSearchRoute(fromWaterEdit = true))
+                        val anchor = createReportViewModel.formLocation
+                        navigator.navigate(
+                            LocationSearchRoute(
+                                fromWaterEdit = true,
+                                biasLatitude = anchor?.latitude,
+                                biasLongitude = anchor?.longitude
+                            )
+                        )
                     }
                 )
             }
@@ -454,7 +489,7 @@ fun FishingNavHost(
                                     isFavoriteUpdating = state.report.id in favoriteOpsInFlight,
                                     onToggleFavorite = { viewModel.toggleFavorite(state.report) },
                                     onMapClick = { point ->
-                                        viewModel.requestMapLocation(point)
+                                        viewModel.requestMapFocus(MapFocus(point))
                                         navigator.navigate(FullMapRoute(state.report.id.toString()))
                                     },
                                     isOwnReport = state.report.userId == currentUser?.id,

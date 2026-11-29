@@ -41,7 +41,12 @@ object NominatimModule {
         }
 
         defaultRequest {
-            header(HttpHeaders.UserAgent, "Fishing/${BuildConfig.VERSION_NAME} (Android)")
+            // Nominatim asks for an identifiable client. The application id is
+            // the contact until a support email is configured for release.
+            header(
+                HttpHeaders.UserAgent,
+                "Fishing/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.APPLICATION_ID})"
+            )
         }
     }
 

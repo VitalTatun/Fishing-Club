@@ -34,7 +34,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import com.example.fishing.model.GeoPoint
+import com.example.fishing.data.geo.PlaceGeometry
+import com.example.fishing.model.MapFocus
 import java.util.UUID
 import javax.inject.Inject
 
@@ -121,8 +122,8 @@ class MainViewModel @Inject constructor(
     val mapTruncated: StateFlow<Boolean> = map.mapTruncated
     val mapHasMarkersInViewport: StateFlow<Boolean> = map.mapHasMarkersInViewport
     val mapShowingOwnOnly: StateFlow<Boolean> = map.mapShowingOwnOnly
-    val mapRequestedLocation: StateFlow<GeoPoint?> = map.mapRequestedLocation
-    val highlightedPolygon: StateFlow<List<GeoPoint>?> = map.highlightedPolygon
+    val mapRequestedFocus: StateFlow<MapFocus?> = map.mapRequestedFocus
+    val highlightedArea: StateFlow<PlaceGeometry?> = map.highlightedArea
 
     var mapLastCenterLat: Double?
         get() = map.mapLastCenterLat
@@ -262,12 +263,12 @@ class MainViewModel @Inject constructor(
         home.setDisplayMode(mode)
     }
 
-    fun requestMapLocation(point: GeoPoint?) {
-        map.requestMapLocation(point)
+    fun requestMapFocus(focus: MapFocus?) {
+        map.requestMapFocus(focus)
     }
 
-    fun setHighlightedPolygon(points: List<GeoPoint>?) {
-        map.setHighlightedPolygon(points)
+    fun setHighlightedArea(area: PlaceGeometry?) {
+        map.setHighlightedArea(area)
     }
 
     fun updateMapFilters(transform: (ReportFilters) -> ReportFilters) {

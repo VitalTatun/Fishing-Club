@@ -67,7 +67,7 @@ import com.example.fishing.viewmodel.HomeUiState
 import com.example.fishing.viewmodel.MainViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.example.fishing.model.GeoPoint
+import com.example.fishing.data.geo.PlaceGeometry
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,12 +83,12 @@ fun MainShell(
     mapErrorMessage: String? = null,
     mapFiltersActiveCount: Int = 0,
     selectedTab: Int = 0,
-    highlightedPolygon: List<GeoPoint>? = null,
+    highlightedArea: PlaceGeometry? = null,
     currentSortOrder: ReportSortOrder = ReportSortOrder.BY_FISHING_TIME,
     viewModel: MainViewModel? = null,
     onTabSelected: (Int) -> Unit = {},
     onSetSortOrder: (ReportSortOrder) -> Unit = {},
-    onClearHighlightedPolygon: () -> Unit = {},
+    onClearHighlightedArea: () -> Unit = {},
     onCreateReportClick: () -> Unit = {},
     onReportClick: (FishingReport) -> Unit = {},
     onSearchClick: () -> Unit = {},
@@ -223,9 +223,9 @@ fun MainShell(
                         }
                     }
                     if (pagerState.currentPage == 1) {
-                        if (highlightedPolygon != null) {
+                        if (highlightedArea != null) {
                             FilledTonalIconButton(
-                                onClick = onClearHighlightedPolygon,
+                                onClick = onClearHighlightedArea,
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor = MaterialTheme.colorScheme.errorContainer,
                                     contentColor = MaterialTheme.colorScheme.error

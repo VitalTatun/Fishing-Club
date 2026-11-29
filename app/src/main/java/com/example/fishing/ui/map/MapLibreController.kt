@@ -33,6 +33,7 @@ class MapLibreController {
     private var appContext: Context? = null
     private var currentStyle: Style? = null
     private var pendingCamera: Pair<GeoPoint, Double>? = null
+    private var pendingFit: Pair<MapBounds, Int>? = null
 
     internal fun attach(mapView: MapView, map: MapLibreMap) {
         this.mapView = mapView
@@ -45,6 +46,10 @@ class MapLibreController {
         pendingCamera?.let { (point, zoom) ->
             pendingCamera = null
             map.moveCamera(CameraUpdateFactory.newLatLngZoom(point.toLatLng(), zoom))
+        }
+        pendingFit?.let { (bounds, padding) ->
+            pendingFit = null
+            map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds.toLatLngBounds(), padding))
         }
     }
 
@@ -106,6 +111,7 @@ class MapLibreController {
     fun animateTo(point: GeoPoint, zoom: Double, durationMillis: Long = 500) {
         val map = map
         if (map == null) {
+            pendingFit = null
             pendingCamera = point to zoom
             return
         }
@@ -119,10 +125,25 @@ class MapLibreController {
     fun jumpTo(point: GeoPoint, zoom: Double) {
         val map = map
         if (map == null) {
+            pendingFit = null
             pendingCamera = point to zoom
             return
         }
         map.moveCamera(CameraUpdateFactory.newLatLngZoom(point.toLatLng(), zoom))
+    }
+
+    /** Fits a water-body extent with a screen padding in physical pixels. */
+    fun fit(bounds: MapBounds, paddingPx: Int = 64) {
+        val map = map
+        if (map == null) {
+            pendingCamera = null
+            pendingFit = bounds to paddingPx
+            return
+        }
+        map.animateCamera(
+            CameraUpdateFactory.newLatLngBounds(bounds.toLatLngBounds(), paddingPx),
+            600
+        )
     }
 
     fun currentBounds(): MapBounds? {

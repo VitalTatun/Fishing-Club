@@ -88,7 +88,7 @@ fun MainScreen(
     onUploadNoticeConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val highlightedPolygon by viewModel?.highlightedPolygon?.collectAsState() ?: remember { mutableStateOf(null) }
+    val highlightedArea by viewModel?.highlightedArea?.collectAsState() ?: remember { mutableStateOf(null) }
     val currentSortOrder by viewModel?.reportSortOrder?.collectAsState() ?: remember { mutableStateOf(ReportSortOrder.BY_FISHING_TIME) }
 
     MainShell(
@@ -102,12 +102,12 @@ fun MainScreen(
         mapErrorMessage = mapErrorMessage,
         mapFiltersActiveCount = mapFiltersActiveCount,
         selectedTab = selectedTab,
-        highlightedPolygon = highlightedPolygon,
+        highlightedArea = highlightedArea,
         currentSortOrder = currentSortOrder,
         viewModel = viewModel,
         onTabSelected = onTabSelected,
         onSetSortOrder = { order -> viewModel?.setSortOrder(order) },
-        onClearHighlightedPolygon = { viewModel?.setHighlightedPolygon(null) },
+        onClearHighlightedArea = { viewModel?.setHighlightedArea(null) },
         onCreateReportClick = onCreateReportClick,
         onReportClick = onReportClick,
         onSearchClick = onSearchClick,

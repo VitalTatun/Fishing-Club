@@ -1,6 +1,7 @@
 package com.example.fishing.viewmodel.map
 
 import com.example.fishing.data.ErrorMapper
+import com.example.fishing.data.geo.PlaceGeometry
 import com.example.fishing.data.FishingRepository
 import com.example.fishing.model.MAP_ZOOM_THRESHOLD
 import com.example.fishing.model.MapBounds
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import com.example.fishing.model.GeoPoint
+import com.example.fishing.model.MapFocus
 
 /**
  * Map scenario: a session-scoped marker cache, viewport loading, filters,
@@ -66,11 +67,11 @@ class MapCoordinator(
     private val _mapShowingOwnOnly = MutableStateFlow(false)
     val mapShowingOwnOnly: StateFlow<Boolean> = _mapShowingOwnOnly.asStateFlow()
 
-    private val _mapRequestedLocation = MutableStateFlow<GeoPoint?>(null)
-    val mapRequestedLocation: StateFlow<GeoPoint?> = _mapRequestedLocation.asStateFlow()
+    private val _mapRequestedFocus = MutableStateFlow<MapFocus?>(null)
+    val mapRequestedFocus: StateFlow<MapFocus?> = _mapRequestedFocus.asStateFlow()
 
-    private val _highlightedPolygon = MutableStateFlow<List<GeoPoint>?>(null)
-    val highlightedPolygon: StateFlow<List<GeoPoint>?> = _highlightedPolygon.asStateFlow()
+    private val _highlightedArea = MutableStateFlow<PlaceGeometry?>(null)
+    val highlightedArea: StateFlow<PlaceGeometry?> = _highlightedArea.asStateFlow()
 
     var mapLastCenterLat: Double? = null
     var mapLastCenterLon: Double? = null
@@ -210,12 +211,12 @@ class MapCoordinator(
         if (force) onRefreshRequested() else onMapShown()
     }
 
-    fun requestMapLocation(point: GeoPoint?) {
-        _mapRequestedLocation.value = point
+    fun requestMapFocus(focus: MapFocus?) {
+        _mapRequestedFocus.value = focus
     }
 
-    fun setHighlightedPolygon(points: List<GeoPoint>?) {
-        _highlightedPolygon.value = points
+    fun setHighlightedArea(area: PlaceGeometry?) {
+        _highlightedArea.value = area
     }
 
     /** Logout: drop everything, including the camera and filters. */

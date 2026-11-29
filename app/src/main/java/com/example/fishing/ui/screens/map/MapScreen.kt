@@ -52,7 +52,7 @@ fun MapScreen(
     val controller = remember { MapLibreController() }
     var currentViewport by remember { mutableStateOf<MapBounds?>(null) }
 
-    val highlightedPolygon by viewModel?.highlightedPolygon?.collectAsStateWithLifecycle()
+    val highlightedArea by viewModel?.highlightedArea?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) }
 
     BackHandler(enabled = onBackClick != null) {
@@ -68,7 +68,7 @@ fun MapScreen(
         viewModel?.mapLastCenterLat != null && viewModel?.mapLastCenterLon != null
     }
 
-    val requestedLocation by viewModel?.mapRequestedLocation?.collectAsStateWithLifecycle()
+    val requestedFocus by viewModel?.mapRequestedFocus?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) }
 
     val mapFilters by viewModel?.mapFilters?.collectAsStateWithLifecycle()
@@ -132,7 +132,7 @@ fun MapScreen(
             markers = displayedMarkers,
             controller = controller,
             onMarkerClick = { marker ->
-                viewModel?.setHighlightedPolygon(null)
+                viewModel?.setHighlightedArea(null)
                 onMarkerClick(marker)
             },
             onMarkerSelected = { selectedMarkerId = it },
@@ -144,9 +144,9 @@ fun MapScreen(
             initialCenterLng = if (hasSavedCamera) lastCenterLon else null,
             initialZoom = if (hasSavedCamera) lastZoom else 11.0,
             fallbackCenter = fallbackCenter,
-            highlightedPolygon = highlightedPolygon,
-            requestedLocation = requestedLocation,
-            onRequestedLocationHandled = { viewModel?.requestMapLocation(null) },
+            highlightedArea = highlightedArea,
+            requestedFocus = requestedFocus,
+            onRequestedFocusHandled = { viewModel?.requestMapFocus(null) },
             recenterOnFirstFix = isLocationEnabled && !hasSavedCamera,
             onCameraIdle = { center, zoom, bounds ->
                 lastCenterLat = center.latitude

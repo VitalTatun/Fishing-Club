@@ -57,6 +57,20 @@
     <string name="search_places">Поиск мест</string>
     <string name="enter_place_name">Введите название места</string>
     <string name="nothing_found">Ничего не найдено</string>
+
+    <string name="search_my_places">Мои места</string>
+    <string name="search_results">Результаты поиска</string>
+    <string name="search_untitled_place">Без названия</string>
+    <string name="search_loading_contour">Загружаем контур водоёма…</string>
+    <string name="search_rate_limited">Слишком много запросов к сервису. Подождите немного и попробуйте снова.</string>
+    <string name="distance_format_m">%1$d м</string>
+    <string name="distance_format_km">%1$d км</string>
+    <plurals name="search_reports_count">
+        <item quantity="one">%1$d отчёт</item>
+        <item quantity="few">%1$d отчёта</item>
+        <item quantity="many">%1$d отчётов</item>
+        <item quantity="other">%1$d отчёта</item>
+    </plurals>
     <string name="location_search_error">Не удалось выполнить поиск. Проверьте подключение и попробуйте ещё раз.</string>
     <string name="search_reports">Поиск отчетов</string>
     <string name="enter_report_query">Введите название отчета, водоема или рыбы</string>
