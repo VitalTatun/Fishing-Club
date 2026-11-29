@@ -1,6 +1,5 @@
 package com.example.fishing.ui.screens.map
 
-import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -18,25 +17,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fishing.R
 import com.example.fishing.data.FishingRepository
-import com.example.fishing.model.FishingType
 import com.example.fishing.model.GeoPoint
 import com.example.fishing.model.MAP_ZOOM_THRESHOLD
 import com.example.fishing.model.MapBounds
 import com.example.fishing.model.MarkerDomain
-import com.example.fishing.ui.components.MarkerDrawableUtils
-import com.example.fishing.ui.components.MarkerShape
 import com.example.fishing.ui.map.MapLibreController
 import com.example.fishing.ui.map.MapLibreMapView
 import com.example.fishing.ui.theme.FishingTheme
 import com.example.fishing.viewmodel.MainViewModel
 import com.example.fishing.viewmodel.filter.ReportFilters
 import java.util.UUID
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.GeoPoint as OsmGeoPoint
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polygon
-import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
 @Composable
 fun MapScreen(
@@ -299,146 +289,6 @@ fun MapScreen(
             )
         }
     }
-}
-
-@Composable
-fun OsmMapView(
-    mapView: MapView,
-    myLocationOverlay: MyLocationNewOverlay,
-    modifier: Modifier = Modifier,
-    markers: List<MarkerDomain>,
-    highlightedPolygon: List<GeoPoint>? = null,
-    onMarkerClick: (MarkerDomain) -> Unit,
-    onMarkerSelected: (UUID?) -> Unit = {},
-    selectedMarkerId: UUID? = null,
-    markersInteractive: Boolean = true,
-    selectedMarkerDotStyle: Boolean = false,
-    trophyColor: Int,
-    regularColor: Int,
-    trophyIconColor: Int = android.graphics.Color.WHITE,
-    initialZoom: Double = 6.0
-) {
-    val context = LocalContext.current
-
-    AndroidView(
-        factory = {
-            (mapView.parent as? ViewGroup)?.removeView(mapView)
-
-            mapView.apply {
-                setTileSource(TileSourceFactory.MAPNIK)
-                setMultiTouchControls(true)
-                setBuiltInZoomControls(false)
-
-                if (zoomLevelDouble <= 1.0) {
-                    controller.setZoom(initialZoom)
-                }
-
-                if (!overlays.contains(myLocationOverlay)) {
-                    overlays.add(myLocationOverlay)
-                }
-            }
-        },
-        modifier = modifier,
-        update = { mv ->
-            val currentOverlays = mv.overlays
-
-            // --- Polygon: remove old, add new if needed ---
-            val polygonsToRemove = currentOverlays.filterIsInstance<Polygon>()
-            currentOverlays.removeAll(polygonsToRemove.toSet())
-
-            highlightedPolygon?.let { points ->
-                val polygon = Polygon(mv).apply {
-                    points.forEach { addPoint(OsmGeoPoint(it.latitude, it.longitude)) }
-                    fillPaint.color = android.graphics.Color.argb(75, 0, 0, 255)
-                    outlinePaint.color = android.graphics.Color.BLUE
-                    outlinePaint.strokeWidth = 2f
-                }
-                currentOverlays.add(polygon)
-            }
-
-            // --- Markers: diff-based update ---
-            val existingMarkers = currentOverlays.filterIsInstance<Marker>()
-                .associateBy { it.title }
-
-            val newIds = markers.map { it.id.toString() }.toSet()
-            val existingIds = existingMarkers.keys
-
-            // Remove stale markers
-            val toRemove = existingIds - newIds
-            toRemove.forEach { id ->
-                existingMarkers[id]?.let { currentOverlays.remove(it) }
-            }
-
-            // Add or update markers
-            markers.forEach { marker ->
-                val id = marker.id.toString()
-                val existing = existingMarkers[id]
-
-                if (existing != null) {
-                    // Update in place — only touch what changed
-                    existing.position = OsmGeoPoint(marker.waterLat, marker.waterLng)
-
-                    val isSelected = marker.id == selectedMarkerId
-                    val shape = when {
-                        !isSelected -> MarkerShape.CIRCLE
-                        selectedMarkerDotStyle -> MarkerShape.DOT
-                        else -> MarkerShape.DROP
-                    }
-                    val anchorY = if (shape == MarkerShape.DROP) Marker.ANCHOR_BOTTOM else Marker.ANCHOR_CENTER
-                    existing.setAnchor(Marker.ANCHOR_CENTER, anchorY)
-
-                    val color = if (shape != MarkerShape.DOT && marker.type == FishingType.HAUL) {
-                        trophyColor
-                    } else {
-                        regularColor
-                    }
-                    val iconColor = if (marker.type == FishingType.HAUL) trophyIconColor else android.graphics.Color.WHITE
-                    existing.icon = MarkerDrawableUtils.getMarkerDrawable(context, shape, color, marker.fishingMethod, iconColor)
-                } else {
-                    // Create new marker
-                    try {
-                        val shape = when {
-                            marker.id != selectedMarkerId -> MarkerShape.CIRCLE
-                            selectedMarkerDotStyle -> MarkerShape.DOT
-                            else -> MarkerShape.DROP
-                        }
-                        val markerOverlay = Marker(mv).apply {
-                            title = marker.id.toString()
-                            position = OsmGeoPoint(marker.waterLat, marker.waterLng)
-                            val anchorY = if (shape == MarkerShape.DROP) Marker.ANCHOR_BOTTOM else Marker.ANCHOR_CENTER
-                            setAnchor(Marker.ANCHOR_CENTER, anchorY)
-
-                            if (markersInteractive) {
-                                subDescription = marker.waterName
-                                setOnMarkerClickListener { _, _ ->
-                                    val currentSelected = selectedMarkerId
-                                    onMarkerSelected(
-                                        if (currentSelected == marker.id) null else marker.id
-                                    )
-                                    onMarkerClick(marker)
-                                    true
-                                }
-                            } else {
-                                setInfoWindow(null)
-                            }
-
-                            val color = if (shape != MarkerShape.DOT && marker.type == FishingType.HAUL) {
-                                trophyColor
-                            } else {
-                                regularColor
-                            }
-                            val iconColor = if (marker.type == FishingType.HAUL) trophyIconColor else android.graphics.Color.WHITE
-                            icon = MarkerDrawableUtils.getMarkerDrawable(context, shape, color, marker.fishingMethod, iconColor)
-                        }
-                        currentOverlays.add(markerOverlay)
-                    } catch (_: Exception) {
-                    }
-                }
-            }
-
-            mv.invalidate()
-        }
-    )
 }
 
 internal enum class MapOverlayState {

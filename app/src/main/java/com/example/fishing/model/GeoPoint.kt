@@ -5,10 +5,9 @@ import java.io.Serializable
 /**
  * A geographic point in the project's own model.
  *
- * Replaces `org.osmdroid.util.GeoPoint` everywhere except the two remaining
- * osmdroid-backed screens (they convert at the map boundary). `Serializable`
- * keeps `rememberSaveable` working for the location form without pulling in
- * Parcelize for two doubles.
+ * Single coordinate type for the model, ViewModels, navigation, saved state and
+ * the MapLibre layer. `Serializable` keeps `rememberSaveable` working for the
+ * location form without pulling in Parcelize for two doubles.
  */
 data class GeoPoint(
     val latitude: Double,

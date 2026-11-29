@@ -20,26 +20,26 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.example.fishing.R
 import com.example.fishing.model.GeoPoint
 import com.example.fishing.ui.components.FishingBadge
+import com.example.fishing.ui.map.MapLibreController
+import com.example.fishing.ui.map.MapLibreMapView
 import com.example.fishing.ui.theme.FishingTheme
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.GeoPoint as OsmGeoPoint
-import org.osmdroid.views.MapView
 
 @Composable
 internal fun WaterSection(
@@ -104,26 +104,19 @@ internal fun MapPreview(
             .background(Color(0xFFBFE3EA))
     ) {
         if ((location != null) && !isPreview) {
-            AndroidView(
-                factory = { context ->
-                    MapView(context).apply {
-                        setTileSource(TileSourceFactory.MAPNIK)
-                        setMultiTouchControls(false)
-                        isClickable = false
-                        isFocusable = false
-                        setOnTouchListener { v, _ -> 
-                            v.parent.requestDisallowInterceptTouchEvent(false)
-                            v.performClick()
-                            true 
-                        }
-                        controller.setZoom(15.0)
-                        controller.setCenter(OsmGeoPoint(location.latitude, location.longitude))
-                    }
-                },
-                update = { mapView ->
-                    mapView.controller.setCenter(OsmGeoPoint(location.latitude, location.longitude))
-                },
-                modifier = Modifier.matchParentSize()
+            MapLibreMapView(
+                modifier = Modifier.matchParentSize(),
+                markers = emptyList(),
+                controller = remember { MapLibreController() },
+                onMarkerClick = {},
+                markersInteractive = false,
+                gesturesEnabled = false,
+                isLocationEnabled = false,
+                initialCenterLat = location.latitude,
+                initialCenterLng = location.longitude,
+                initialZoom = 15.0,
+                trophyColor = FishingTheme.colors.trophyYellow.toArgb(),
+                regularColor = MaterialTheme.colorScheme.primary.toArgb()
             )
         } else {
             Box(

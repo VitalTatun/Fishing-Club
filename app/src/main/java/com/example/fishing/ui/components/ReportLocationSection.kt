@@ -26,15 +26,12 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.example.fishing.R
 import com.example.fishing.model.*
+import com.example.fishing.ui.map.MapLibreController
+import com.example.fishing.ui.map.MapLibreMapView
 import com.example.fishing.ui.theme.FishingTheme
 import kotlinx.coroutines.launch
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.GeoPoint as OsmGeoPoint
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
 import java.util.*
 import androidx.compose.ui.text.font.FontWeight
 
@@ -92,37 +89,36 @@ fun ReportLocationSection(
             } else {
                 val markerColorInt = MaterialTheme.colorScheme.primary.toArgb()
 
-                AndroidView(
-                    factory = { ctx ->
-                        MapView(ctx).apply {
-                            setTileSource(TileSourceFactory.MAPNIK)
-                            setMultiTouchControls(false)
-                            setBuiltInZoomControls(false)
-                            isClickable = false
-                            isFocusable = false
-
-                            controller.setZoom(15.0)
-                            val point = OsmGeoPoint(report.water.latitude, report.water.longitude)
-                            controller.setCenter(point)
-
-                            val shape = MarkerShape.DOT
-
-                            overlays.add(Marker(this).apply {
-                                position = point
-                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                                icon = MarkerDrawableUtils.getMarkerDrawable(
-                                    ctx,
-                                    shape,
-                                    markerColorInt,
-                                    report.fishingMethod,
-                                    android.graphics.Color.WHITE
-                                )
-                                setOnMarkerClickListener { _, _ -> true }
-                            })
-                        }
-                    },
+                val markerId = remember(report.id) { UUID.randomUUID() }
+                val marker = remember(markerId, report.water.latitude, report.water.longitude) {
+                    MarkerDomain(
+                        id = markerId,
+                        name = "",
+                        waterName = "",
+                        waterLat = report.water.latitude,
+                        waterLng = report.water.longitude,
+                        type = FishingType.FISHING_LOG,
+                        fishingMethod = report.fishingMethod,
+                        fishingStartAt = null,
+                        isPublic = false
+                    )
+                }
+                MapLibreMapView(
                     modifier = Modifier.fillMaxSize(),
-                    onRelease = { it.onDetach() }
+                    markers = listOf(marker),
+                    controller = remember { MapLibreController() },
+                    onMarkerClick = {},
+                    selectedMarkerId = markerId,
+                    selectedMarkerDotStyle = true,
+                    markersInteractive = false,
+                    gesturesEnabled = false,
+                    isLocationEnabled = false,
+                    initialCenterLat = report.water.latitude,
+                    initialCenterLng = report.water.longitude,
+                    initialZoom = 15.0,
+                    trophyColor = FishingTheme.colors.trophyYellow.toArgb(),
+                    regularColor = markerColorInt,
+                    trophyIconColor = android.graphics.Color.WHITE
                 )
 
                 // Block all touch events on the map

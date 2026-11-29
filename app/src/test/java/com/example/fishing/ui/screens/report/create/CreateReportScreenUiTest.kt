@@ -113,8 +113,8 @@ class CreateReportScreenUiTest {
 
     private fun setCreateReportScreen() {
         composeRule.setContent {
-            // The location preview uses an AndroidView map; inspection mode keeps
-            // the test focused on the Compose form instead of osmdroid.
+            // The location preview uses a live MapLibre map; inspection mode keeps
+            // the test focused on the Compose form.
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 FishingTheme(darkTheme = false, dynamicColor = false) {
                     CreateReportScreen(

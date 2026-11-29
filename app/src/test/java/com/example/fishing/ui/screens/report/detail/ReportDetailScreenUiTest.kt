@@ -102,8 +102,8 @@ class ReportDetailScreenUiTest {
         onUserClick: (() -> Unit)? = { userClicks++ }
     ) {
         composeRule.setContent {
-            // Skip the osmdroid AndroidView map: the report data and actions are
-            // what this test verifies.
+            // Skip the live MapLibre map: the report data and actions are what
+            // this test verifies.
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 FishingTheme(darkTheme = false, dynamicColor = false) {
                     ReportDetailScreen(

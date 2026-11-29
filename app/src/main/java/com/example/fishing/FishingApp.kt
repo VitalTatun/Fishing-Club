@@ -13,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
-import org.osmdroid.config.Configuration as OsmConfiguration
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -44,11 +43,6 @@ class FishingApp : Application(), Configuration.Provider {
         // MapLibre reads its cache and telemetry settings from the application
         // context; the style itself comes from OpenFreeMap, so no API key is used.
         MapLibre.getInstance(this)
-
-        // Инициализация OSM с уникальным User-Agent. Удаляется вместе с osmdroid
-        // после перевода остальных экранов карты на MapLibre (MAP-02c).
-        OsmConfiguration.getInstance().userAgentValue = "FishingApp_Android_Client_v1.0_vital"
-        OsmConfiguration.getInstance().osmdroidBasePath = cacheDir
 
         // Photos of interrupted edits are not resumable, but files referenced by
         // a queued upload must survive the restart. Cleanup finishes before the

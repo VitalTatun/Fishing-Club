@@ -68,6 +68,7 @@ fun MapLibreMapView(
     selectedMarkerId: UUID? = null,
     selectedMarkerDotStyle: Boolean = false,
     markersInteractive: Boolean = true,
+    gesturesEnabled: Boolean = true,
     isLocationEnabled: Boolean = true,
     initialCenterLat: Double? = null,
     initialCenterLng: Double? = null,
@@ -78,6 +79,8 @@ fun MapLibreMapView(
     ),
     highlightedPolygon: List<GeoPoint>? = null,
     requestedLocation: GeoPoint? = null,
+    /** Called for any tap that did not open a marker; used by the point picker. */
+    onMapClick: ((GeoPoint) -> Unit)? = null,
     onRequestedLocationHandled: () -> Unit = {},
     /** First start without a saved camera: centre on the last known fix. */
     recenterOnFirstFix: Boolean = false,
@@ -94,6 +97,7 @@ fun MapLibreMapView(
     val currentSelectedMarkerId by rememberUpdatedState(selectedMarkerId)
     val currentMarkers by rememberUpdatedState(markers)
     val currentMarkersInteractive by rememberUpdatedState(markersInteractive)
+    val currentOnMapClick by rememberUpdatedState(onMapClick)
     val currentOnCameraIdle by rememberUpdatedState(onCameraIdle)
 
     val mapView = remember { MapView(context) }
@@ -152,6 +156,7 @@ fun MapLibreMapView(
                 isCompassEnabled = false
                 isRotateGesturesEnabled = false
                 isTiltGesturesEnabled = false
+                setAllGesturesEnabled(gesturesEnabled)
             }
             map.setMinZoomPreference(3.0)
             map.setMaxZoomPreference(19.0)
@@ -169,17 +174,21 @@ fun MapLibreMapView(
             }
 
             map.addOnMapClickListener { latLng ->
-                if (!currentMarkersInteractive) {
-                    false
+                val handledByMarker = currentMarkersInteractive && handleMapClick(
+                    map = map,
+                    point = map.projection.toScreenLocation(latLng),
+                    markers = currentMarkers,
+                    selectedId = currentSelectedMarkerId,
+                    onSelected = { currentOnMarkerSelected(it) },
+                    onMarkerClick = { currentOnMarkerClick(it) }
+                )
+                if (handledByMarker) {
+                    true
                 } else {
-                    handleMapClick(
-                        map = map,
-                        point = map.projection.toScreenLocation(latLng),
-                        markers = currentMarkers,
-                        selectedId = currentSelectedMarkerId,
-                        onSelected = { currentOnMarkerSelected(it) },
-                        onMarkerClick = { currentOnMarkerClick(it) }
-                    )
+                    currentOnMapClick?.let { click ->
+                        click(latLng.toGeoPoint())
+                        true
+                    } ?: false
                 }
             }
 

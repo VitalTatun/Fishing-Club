@@ -1,9 +1,11 @@
 package com.example.fishing.ui.screens.report.detail
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import com.example.fishing.testutil.testReport
 import com.example.fishing.ui.theme.FishingTheme
@@ -29,11 +31,13 @@ class ReportDetailAdaptiveWidthTest {
     @Test
     fun `report detail body is centered and capped on a wide window`() {
         composeRule.setContent {
-            FishingTheme(darkTheme = false, dynamicColor = false) {
-                ReportDetailScreen(
-                    report = testReport(comment = "A detailed report comment."),
-                    onBackClick = {}
-                )
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                FishingTheme(darkTheme = false, dynamicColor = false) {
+                    ReportDetailScreen(
+                        report = testReport(comment = "A detailed report comment."),
+                        onBackClick = {}
+                    )
+                }
             }
         }
 

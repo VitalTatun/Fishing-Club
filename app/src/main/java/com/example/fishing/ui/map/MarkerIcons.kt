@@ -15,7 +15,7 @@ import com.example.fishing.ui.components.MarkerShape
  *
  * MapLibre scales an image by `bitmap.density / 160`, so every bitmap is
  * stamped with the screen density. A 30 dp circle then occupies 30 style
- * pixels and keeps the same visual size as the osmdroid marker.
+ * pixels and keeps the same visual size as before the MapLibre migration.
  */
 internal object MarkerIcons {
 
