@@ -71,10 +71,13 @@ import com.example.fishing.data.upload.ReportUploadResult
 import com.example.fishing.model.*
 import com.example.fishing.ui.components.SectionGroup
 import com.example.fishing.ui.components.ContentWidths
+import com.example.fishing.ui.components.formatDistanceMeters
 import com.example.fishing.ui.theme.FishingTheme
 import com.example.fishing.utils.PhotoUtils
 import com.example.fishing.viewmodel.CreateReportViewModel
 import com.example.fishing.viewmodel.ReportPhoto
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -282,6 +285,48 @@ fun CreateReportScreen(
             confirmButton = {
                 TextButton(onClick = { showPhotoSourceDialog = false }) {
                     Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    val waterNameSuggestion = viewModel.waterNameSuggestion
+    if (waterNameSuggestion != null) {
+        val details = listOfNotNull(
+            formatDistanceMeters(waterNameSuggestion.distanceMeters),
+            waterNameSuggestion.lastUsedAt?.let { instant ->
+                DateTimeFormatter.ofPattern("dd.MM.yyyy")
+                    .withZone(ZoneId.systemDefault())
+                    .format(instant)
+            }
+        ).joinToString(", ")
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissWaterNameSuggestion(onSaveComplete) },
+            title = { Text(stringResource(R.string.water_same_place_title)) },
+            text = {
+                Text(
+                    if (waterNameSuggestion.emptyName) {
+                        stringResource(
+                            R.string.water_same_place_empty_message,
+                            waterNameSuggestion.suggestedName
+                        )
+                    } else {
+                        stringResource(
+                            R.string.water_same_place_message,
+                            waterNameSuggestion.suggestedName,
+                            details
+                        )
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.acceptWaterNameSuggestion(onSaveComplete) }) {
+                    Text(stringResource(R.string.water_name_use))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissWaterNameSuggestion(onSaveComplete) }) {
+                    Text(stringResource(R.string.water_name_keep))
                 }
             }
         )

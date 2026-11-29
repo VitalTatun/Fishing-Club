@@ -125,7 +125,12 @@ class CreateReportViewModel @Inject constructor(
         }
 
     private var saveJob: Job? = null
+    private var waterNameCheckJob: Job? = null
     private var pendingProcessedPaths: List<String> = emptyList()
+
+    /** Non-null while the "is this the same place?" dialog is visible. */
+    var waterNameSuggestion by mutableStateOf<WaterNameSuggestion?>(null)
+        internal set
 
     // Form state. Every field lives in SavedStateHandle so the draft survives
     // process death; names and types stay the same as before for callers.
@@ -499,6 +504,60 @@ class CreateReportViewModel @Inject constructor(
             Log.w(TAG, "saveReport ignored: save already in progress")
             return
         }
+        if (waterNameSuggestion != null || waterNameCheckJob?.isActive == true) return
+
+        val location = formLocation
+        val userId = authRepository.currentUser()?.id
+        if (location == null || userId == null) {
+            performSave(onSuccess)
+            return
+        }
+
+        saveState = CreateReportSaveState.Saving
+        val nameSnapshot = formWaterName
+        waterNameCheckJob = viewModelScope.launch {
+            val ownSpots = runCatching {
+                repository.observeOwnMapMarkers(userId).first().mapNotNull { marker ->
+                    marker.waterName.trim().takeIf { it.isNotEmpty() }?.let { name ->
+                        WaterNameCandidate(
+                            name = name,
+                            point = GeoPoint(marker.waterLat, marker.waterLng),
+                            lastUsedAt = marker.fishingStartAt
+                        )
+                    }
+                }
+            }.getOrDefault(emptyList())
+
+            if (formLocation != location || formWaterName != nameSnapshot) {
+                saveState = CreateReportSaveState.Idle
+                return@launch
+            }
+            val suggestion = WaterNameMatcher.suggest(location, nameSnapshot, ownSpots)
+            if (suggestion == null) {
+                performSave(onSuccess)
+            } else {
+                saveState = CreateReportSaveState.Idle
+                waterNameSuggestion = suggestion
+            }
+        }
+    }
+
+    /** Continue saving with the stored name; called by the dialog. */
+    fun acceptWaterNameSuggestion(onSuccess: () -> Unit) {
+        val suggestion = waterNameSuggestion ?: return
+        formWaterName = suggestion.suggestedName
+        waterNameSuggestion = null
+        performSave(onSuccess)
+    }
+
+    /** Keep the entered name and continue saving; called by the dialog. */
+    fun dismissWaterNameSuggestion(onSuccess: () -> Unit) {
+        if (waterNameSuggestion == null) return
+        waterNameSuggestion = null
+        performSave(onSuccess)
+    }
+
+    private fun performSave(onSuccess: () -> Unit) {
 
         val currentUser = authRepository.currentUser()
         if (currentUser == null) {
@@ -658,6 +717,9 @@ class CreateReportViewModel @Inject constructor(
     }
 
     fun cancelSave() {
+        waterNameCheckJob?.cancel()
+        waterNameCheckJob = null
+        waterNameSuggestion = null
         val job = saveJob
         val reportId = currentReportId
         saveJob = null
@@ -687,6 +749,9 @@ class CreateReportViewModel @Inject constructor(
     }
 
     fun resetFormState(cleanupPhotos: Boolean = true) {
+        waterNameCheckJob?.cancel()
+        waterNameCheckJob = null
+        waterNameSuggestion = null
         val photosToDelete = formPhotos
         releasePersistedPhotoPermissions(photosToDelete)
         discardPendingCameraCapture()

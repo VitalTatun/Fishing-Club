@@ -62,10 +62,10 @@ import com.example.fishing.data.geo.PlaceKind
 import com.example.fishing.data.geo.PlaceResult
 import com.example.fishing.data.geo.SearchTarget
 import com.example.fishing.ui.components.ContentWidths
+import com.example.fishing.ui.components.formatDistanceMeters
 import com.example.fishing.ui.components.SearchInputField
 import com.example.fishing.viewmodel.LocationSearchError
 import com.example.fishing.viewmodel.LocationSearchUiState
-import kotlin.math.roundToInt
 
 @Composable
 fun LocationSearchScreen(
@@ -233,7 +233,7 @@ private fun SearchSectionHeader(text: String) {
 
 @Composable
 private fun MySpotItem(spot: MySpot, onClick: () -> Unit) {
-    val distance = formatDistance(spot.distanceMeters)
+    val distance = formatDistanceMeters(spot.distanceMeters)
     val reports = pluralStringResource(
         R.plurals.search_reports_count,
         spot.reportsCount,
@@ -250,7 +250,7 @@ private fun MySpotItem(spot: MySpot, onClick: () -> Unit) {
 
 @Composable
 private fun PlaceItem(place: PlaceResult, onClick: () -> Unit) {
-    val distance = place.distanceMeters?.let { formatDistance(it) }
+    val distance = place.distanceMeters?.let { formatDistanceMeters(it) }
     val subtitle = listOfNotNull(place.subtitle, distance).joinToString(" · ")
     SearchResultCard(
         icon = place.kind.icon(),
@@ -436,14 +436,6 @@ private fun SearchFieldHeader(
         )
     }
 }
-
-@Composable
-private fun formatDistance(meters: Int): String =
-    if (meters < 1_000) {
-        stringResource(R.string.distance_format_m, meters)
-    } else {
-        stringResource(R.string.distance_format_km, (meters / 1_000.0).roundToInt())
-    }
 
 private fun PlaceKind.icon(): ImageVector = when (this) {
     PlaceKind.SETTLEMENT -> Icons.Default.LocationCity

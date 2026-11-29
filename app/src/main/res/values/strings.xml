@@ -65,6 +65,12 @@
     <string name="search_rate_limited">Слишком много запросов к сервису. Подождите немного и попробуйте снова.</string>
     <string name="distance_format_m">%1$d м</string>
     <string name="distance_format_km">%1$d км</string>
+
+    <string name="water_same_place_title">Это то же место?</string>
+    <string name="water_same_place_message">Рядом ваша точка «%1$s» — %2$s.</string>
+    <string name="water_same_place_empty_message">Рядом ваша точка «%1$s». Подставить название?</string>
+    <string name="water_name_use">Использовать название</string>
+    <string name="water_name_keep">Оставить как есть</string>
     <plurals name="search_reports_count">
         <item quantity="one">%1$d отчёт</item>
         <item quantity="few">%1$d отчёта</item>

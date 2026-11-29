@@ -36,6 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import com.example.fishing.model.GeoPoint
+import com.example.fishing.model.WaterNameSuggestion
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
@@ -360,4 +361,19 @@ class CreateReportScreenUiTest {
         composeRule.onNodeWithText("Улов *").assertIsDisplayed()
         composeRule.onNodeWithText("Фотографии *").assertIsDisplayed()
     }
+    @Test
+    fun `same place dialog offers both choices`() {
+        viewModel.waterNameSuggestion = WaterNameSuggestion(
+            suggestedName = "Озеро у деревни Новая Дукора",
+            distanceMeters = 180,
+            lastUsedAt = Instant.parse("2026-06-14T10:00:00Z"),
+            emptyName = false
+        )
+        setCreateReportScreen()
+
+        composeRule.onNodeWithText("Это то же место?").assertIsDisplayed()
+        composeRule.onNodeWithText("Использовать название").assertIsDisplayed()
+        composeRule.onNodeWithText("Оставить как есть").assertIsDisplayed()
+    }
+
 }

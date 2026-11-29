@@ -37,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import com.example.fishing.model.GeoPoint
+import com.example.fishing.model.MarkerDomain
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
@@ -129,6 +130,22 @@ class CreateReportViewModelTest {
             savedStateHandle = handle
         )
     }
+
+    private fun markerDomain(
+        waterName: String,
+        latitude: Double,
+        longitude: Double
+    ) = MarkerDomain(
+        id = UUID.randomUUID(),
+        name = "",
+        waterName = waterName,
+        waterLat = latitude,
+        waterLng = longitude,
+        type = FishingType.FISHING_LOG,
+        fishingMethod = FishingMethod.NONE,
+        fishingStartAt = null,
+        isPublic = false
+    )
 
     private fun setStartEndDateTimes(vm: CreateReportViewModel, start: Instant, end: Instant) {
         val dateFormat = SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("ru"))
@@ -410,6 +427,69 @@ class CreateReportViewModelTest {
         assertEquals("Не удалось загрузить фото", vm.saveErrorMessage)
         assertEquals("Озеро Нарочь", vm.formWaterName)
         assertFalse(vm.formSelectedFish.isEmpty())
+    }
+
+    @Test
+    fun `nearby similar spot suggests the stored name and waits`() = runTest {
+        val vm = createViewModel()
+        val (start, end) = validPastRange()
+        fillValidReport(vm, start, end)
+        vm.formLocation = GeoPoint(53.9, 27.5)
+        vm.formWaterName = "Озеро Дукора"
+        fakeFishingRepository.ownMapMarkersValue = listOf(
+            markerDomain(
+                waterName = "Озеро у деревни Новая Дукора",
+                latitude = 53.9004,
+                longitude = 27.5
+            )
+        )
+
+        var successCalled = false
+        vm.saveReport { successCalled = true }
+        mainDispatcherRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNotNull(vm.waterNameSuggestion)
+        assertTrue(fakeReportUploadQueue.enqueuedReports.isEmpty())
+        assertFalse(successCalled)
+
+        vm.acceptWaterNameSuggestion { successCalled = true }
+        mainDispatcherRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(
+            "Озеро у деревни Новая Дукора",
+            fakeReportUploadQueue.enqueuedReports.single().water.waterName
+        )
+        assertTrue(successCalled)
+    }
+
+    @Test
+    fun `keeping the entered name saves it without asking again`() = runTest {
+        val vm = createViewModel()
+        val (start, end) = validPastRange()
+        fillValidReport(vm, start, end)
+        vm.formLocation = GeoPoint(53.9, 27.5)
+        vm.formWaterName = "Озеро Дукора"
+        fakeFishingRepository.ownMapMarkersValue = listOf(
+            markerDomain(
+                waterName = "Озеро у деревни Новая Дукора",
+                latitude = 53.9004,
+                longitude = 27.5
+            )
+        )
+
+        var successCalled = false
+        vm.saveReport { successCalled = true }
+        mainDispatcherRule.testDispatcher.scheduler.advanceUntilIdle()
+        assertNotNull(vm.waterNameSuggestion)
+
+        vm.dismissWaterNameSuggestion { successCalled = true }
+        mainDispatcherRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(
+            "Озеро Дукора",
+            fakeReportUploadQueue.enqueuedReports.single().water.waterName
+        )
+        assertTrue(successCalled)
     }
 
     @Test
