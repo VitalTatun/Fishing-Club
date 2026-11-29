@@ -5,7 +5,7 @@ import com.example.fishing.model.PendingReportUpload
 import com.example.fishing.model.ReportSortOrder
 import com.example.fishing.model.ReportUploadNotice
 import com.example.fishing.viewmodel.HomeUiState
-import org.osmdroid.util.GeoPoint
+import com.example.fishing.model.GeoPoint
 import java.util.UUID
 
 data class MainUiState(

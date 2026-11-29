@@ -2,7 +2,7 @@ package com.example.fishing.viewmodel.savedstate
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
-import org.osmdroid.util.GeoPoint
+import com.example.fishing.model.GeoPoint
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 

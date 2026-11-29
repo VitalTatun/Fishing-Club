@@ -71,9 +71,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.fishing.R
+import com.example.fishing.model.GeoPoint
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.GeoPoint as OsmGeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
@@ -138,10 +139,10 @@ fun FishingLocationScreen(
     LaunchedEffect(searchLocation) {
         searchLocation?.let { point ->
             selectedLocation = point
-            marker.position = point
+            marker.position = OsmGeoPoint(point.latitude, point.longitude)
             hasInitialLocationBeenSet = true
             mapView.post {
-                mapView.controller.animateTo(point, 15.0, 500L)
+                mapView.controller.animateTo(OsmGeoPoint(point.latitude, point.longitude), 15.0, 500L)
             }
             myLocationOverlay.disableFollowLocation()
         }
@@ -221,29 +222,30 @@ fun FishingLocationScreen(
                         setBuiltInZoomControls(false)
                         controller.setZoom(lastZoom)
 
-                        if (selectedLocation != null) {
-                            controller.setCenter(selectedLocation)
+                        val selected = selectedLocation
+                        if (selected != null) {
+                            controller.setCenter(OsmGeoPoint(selected.latitude, selected.longitude))
                         } else if (!hasInitialLocationBeenSet) {
                             val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
                             try {
                                 val lastKnown = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
                                     ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
                                 if (lastKnown != null) {
-                                    controller.setCenter(GeoPoint(lastKnown.latitude, lastKnown.longitude))
+                                    controller.setCenter(OsmGeoPoint(lastKnown.latitude, lastKnown.longitude))
                                 }
                             } catch (_: SecurityException) { }
                         }
 
                         selectedLocation?.let {
-                            marker.position = it
+                            marker.position = OsmGeoPoint(it.latitude, it.longitude)
                             if (!overlays.contains(marker)) {
                                 overlays.add(marker)
                             }
                         }
 
                         val eventsOverlay = MapEventsOverlay(object : MapEventsReceiver {
-                            override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
-                                selectedLocation = p
+                            override fun singleTapConfirmedHelper(p: OsmGeoPoint): Boolean {
+                                selectedLocation = GeoPoint(p.latitude, p.longitude)
                                 marker.position = p
                                 if (!overlays.contains(marker)) {
                                     overlays.add(marker)
@@ -252,7 +254,7 @@ fun FishingLocationScreen(
                                 return true
                             }
 
-                            override fun longPressHelper(p: GeoPoint): Boolean = false
+                            override fun longPressHelper(p: OsmGeoPoint): Boolean = false
                         })
                         overlays.add(eventsOverlay)
                         
@@ -263,7 +265,7 @@ fun FishingLocationScreen(
                 },
                 update = { mv ->
                     selectedLocation?.let {
-                        marker.position = it
+                        marker.position = OsmGeoPoint(it.latitude, it.longitude)
                         if (!mv.overlays.contains(marker)) {
                             mv.overlays.add(marker)
                         }
@@ -291,7 +293,11 @@ fun FishingLocationScreen(
                     IconButton(
                         onClick = {
                             selectedLocation?.let {
-                                mapView.controller.animateTo(it, 15.0, 500L)
+                                mapView.controller.animateTo(
+                                    OsmGeoPoint(it.latitude, it.longitude),
+                                    15.0,
+                                    500L
+                                )
                             }
                         },
                         enabled = isMarkerSet

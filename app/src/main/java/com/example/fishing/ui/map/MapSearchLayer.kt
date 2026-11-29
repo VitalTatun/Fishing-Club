@@ -1,6 +1,7 @@
 package com.example.fishing.ui.map
 
 import android.graphics.Color
+import com.example.fishing.model.GeoPoint
 import com.example.fishing.model.MapBounds
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.FillLayer
@@ -50,7 +51,7 @@ internal object MapSearchLayer {
         )
     }
 
-    fun update(style: Style, points: List<MapLatLng>?) {
+    fun update(style: Style, points: List<GeoPoint>?) {
         val source = style.getSourceAs<GeoJsonSource>(MapStyle.SOURCE_HIGHLIGHTED_AREA) ?: return
         val feature = feature(points)
         source.setGeoJson(
@@ -62,7 +63,7 @@ internal object MapSearchLayer {
         )
     }
 
-    fun feature(points: List<MapLatLng>?): Feature? {
+    fun feature(points: List<GeoPoint>?): Feature? {
         if (points == null || points.size < 2) return null
         val geometry = if (points.size >= 3) {
             val ring = if (points.first() == points.last()) points else points + points.first()
@@ -81,7 +82,7 @@ internal object MapSearchLayer {
     }
 
     /** Extent of a highlighted area, used for camera fitting in MAP-02e. */
-    fun bounds(points: List<MapLatLng>): MapBounds? {
+    fun bounds(points: List<GeoPoint>): MapBounds? {
         if (points.isEmpty()) return null
         return MapBounds(
             south = points.minOf { it.latitude },

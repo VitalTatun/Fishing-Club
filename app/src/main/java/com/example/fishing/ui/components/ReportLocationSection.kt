@@ -32,7 +32,7 @@ import com.example.fishing.model.*
 import com.example.fishing.ui.theme.FishingTheme
 import kotlinx.coroutines.launch
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.GeoPoint as OsmGeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import java.util.*
@@ -102,7 +102,7 @@ fun ReportLocationSection(
                             isFocusable = false
 
                             controller.setZoom(15.0)
-                            val point = GeoPoint(report.water.latitude, report.water.longitude)
+                            val point = OsmGeoPoint(report.water.latitude, report.water.longitude)
                             controller.setCenter(point)
 
                             val shape = MarkerShape.DOT

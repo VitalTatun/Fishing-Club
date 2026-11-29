@@ -67,7 +67,7 @@ import com.example.fishing.viewmodel.HomeUiState
 import com.example.fishing.viewmodel.MainViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.osmdroid.util.GeoPoint
+import com.example.fishing.model.GeoPoint
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.osmdroid.util.GeoPoint
+import com.example.fishing.model.GeoPoint
 
 /**
  * Map scenario: a session-scoped marker cache, viewport loading, filters,

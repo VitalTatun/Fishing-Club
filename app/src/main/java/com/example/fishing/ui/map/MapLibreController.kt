@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import androidx.core.content.ContextCompat
+import com.example.fishing.model.GeoPoint
 import com.example.fishing.model.MapBounds
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -31,7 +32,7 @@ class MapLibreController {
     private var locationEnabled = false
     private var appContext: Context? = null
     private var currentStyle: Style? = null
-    private var pendingCamera: Pair<MapLatLng, Double>? = null
+    private var pendingCamera: Pair<GeoPoint, Double>? = null
 
     internal fun attach(mapView: MapView, map: MapLibreMap) {
         this.mapView = mapView
@@ -102,7 +103,7 @@ class MapLibreController {
         }
     }
 
-    fun animateTo(point: MapLatLng, zoom: Double, durationMillis: Long = 500) {
+    fun animateTo(point: GeoPoint, zoom: Double, durationMillis: Long = 500) {
         val map = map
         if (map == null) {
             pendingCamera = point to zoom
@@ -115,7 +116,7 @@ class MapLibreController {
     }
 
     /** Moves to a saved camera without animation (first frame / restore). */
-    fun jumpTo(point: MapLatLng, zoom: Double) {
+    fun jumpTo(point: GeoPoint, zoom: Double) {
         val map = map
         if (map == null) {
             pendingCamera = point to zoom
@@ -133,7 +134,7 @@ class MapLibreController {
 
     fun currentZoom(): Double? = map?.cameraPosition?.zoom
 
-    fun currentCenter(): MapLatLng? = map?.cameraPosition?.target?.toMapLatLng()
+    fun currentCenter(): GeoPoint? = map?.cameraPosition?.target?.toGeoPoint()
 
     /** Centres the camera on the current (or last known) fix. */
     fun recenterOnUserLocation(zoom: Double = MapStyle.LOCATION_ZOOM): Boolean {
@@ -146,13 +147,13 @@ class MapLibreController {
 
     /** Last known fix without waiting for the location component to warm up. */
     @SuppressLint("MissingPermission")
-    fun lastKnownLocation(context: Context): MapLatLng? {
+    fun lastKnownLocation(context: Context): GeoPoint? {
         if (!hasLocationPermission(context)) return null
         val manager = context.getSystemService(LocationManager::class.java) ?: return null
         return listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
             .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
             .maxByOrNull { it.time }
-            ?.let { MapLatLng(it.latitude, it.longitude) }
+            ?.let { GeoPoint(it.latitude, it.longitude) }
     }
 
     private fun hasLocationPermission(context: Context): Boolean =

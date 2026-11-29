@@ -19,12 +19,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fishing.R
 import com.example.fishing.data.FishingRepository
 import com.example.fishing.model.FishingType
+import com.example.fishing.model.GeoPoint
 import com.example.fishing.model.MAP_ZOOM_THRESHOLD
 import com.example.fishing.model.MapBounds
 import com.example.fishing.model.MarkerDomain
 import com.example.fishing.ui.components.MarkerDrawableUtils
 import com.example.fishing.ui.components.MarkerShape
-import com.example.fishing.ui.map.MapLatLng
 import com.example.fishing.ui.map.MapLibreController
 import com.example.fishing.ui.map.MapLibreMapView
 import com.example.fishing.ui.theme.FishingTheme
@@ -32,7 +32,7 @@ import com.example.fishing.viewmodel.MainViewModel
 import com.example.fishing.viewmodel.filter.ReportFilters
 import java.util.UUID
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.GeoPoint as OsmGeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
@@ -113,12 +113,12 @@ fun MapScreen(
     val fallbackCenter = remember(displayedMarkers) {
         val validMarkers = displayedMarkers.filter { it.waterLat != 0.0 || it.waterLng != 0.0 }
         if (validMarkers.isNotEmpty()) {
-            MapLatLng(
+            GeoPoint(
                 latitude = validMarkers.map { it.waterLat }.average(),
                 longitude = validMarkers.map { it.waterLng }.average()
             )
         } else {
-            MapLatLng(53.9, 27.5667)
+            GeoPoint(53.9, 27.5667)
         }
     }
 
@@ -154,12 +154,8 @@ fun MapScreen(
             initialCenterLng = if (hasSavedCamera) lastCenterLon else null,
             initialZoom = if (hasSavedCamera) lastZoom else 11.0,
             fallbackCenter = fallbackCenter,
-            highlightedPolygon = highlightedPolygon?.map {
-                MapLatLng(it.latitude, it.longitude)
-            },
-            requestedLocation = requestedLocation?.let {
-                MapLatLng(it.latitude, it.longitude)
-            },
+            highlightedPolygon = highlightedPolygon,
+            requestedLocation = requestedLocation,
             onRequestedLocationHandled = { viewModel?.requestMapLocation(null) },
             recenterOnFirstFix = isLocationEnabled && !hasSavedCamera,
             onCameraIdle = { center, zoom, bounds ->
@@ -352,7 +348,7 @@ fun OsmMapView(
 
             highlightedPolygon?.let { points ->
                 val polygon = Polygon(mv).apply {
-                    points.forEach { addPoint(it) }
+                    points.forEach { addPoint(OsmGeoPoint(it.latitude, it.longitude)) }
                     fillPaint.color = android.graphics.Color.argb(75, 0, 0, 255)
                     outlinePaint.color = android.graphics.Color.BLUE
                     outlinePaint.strokeWidth = 2f
@@ -380,7 +376,7 @@ fun OsmMapView(
 
                 if (existing != null) {
                     // Update in place — only touch what changed
-                    existing.position = GeoPoint(marker.waterLat, marker.waterLng)
+                    existing.position = OsmGeoPoint(marker.waterLat, marker.waterLng)
 
                     val isSelected = marker.id == selectedMarkerId
                     val shape = when {
@@ -408,7 +404,7 @@ fun OsmMapView(
                         }
                         val markerOverlay = Marker(mv).apply {
                             title = marker.id.toString()
-                            position = GeoPoint(marker.waterLat, marker.waterLng)
+                            position = OsmGeoPoint(marker.waterLat, marker.waterLng)
                             val anchorY = if (shape == MarkerShape.DROP) Marker.ANCHOR_BOTTOM else Marker.ANCHOR_CENTER
                             setAnchor(Marker.ANCHOR_CENTER, anchorY)
 

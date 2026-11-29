@@ -40,7 +40,7 @@ import com.example.fishing.R
 import com.example.fishing.model.*
 import com.example.fishing.ui.components.*
 import com.example.fishing.ui.theme.FishingTheme
-import org.osmdroid.util.GeoPoint
+import com.example.fishing.model.GeoPoint
 import java.time.Instant
 import java.util.*
 

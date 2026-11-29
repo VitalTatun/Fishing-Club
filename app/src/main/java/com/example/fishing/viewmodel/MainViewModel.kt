@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.osmdroid.util.GeoPoint
+import com.example.fishing.model.GeoPoint
 import java.util.UUID
 import javax.inject.Inject
 

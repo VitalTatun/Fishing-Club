@@ -47,7 +47,7 @@ import com.example.fishing.viewmodel.ChangePasswordViewModel
 import com.example.fishing.data.FishingRepository
 import com.example.fishing.data.AuthRepository
 import kotlinx.coroutines.launch
-import org.osmdroid.util.GeoPoint
+import com.example.fishing.model.GeoPoint
 import java.util.*
 
 @Composable

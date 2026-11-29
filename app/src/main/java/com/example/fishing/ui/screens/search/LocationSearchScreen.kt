@@ -27,7 +27,7 @@ import com.example.fishing.ui.components.SearchInputField
 import com.example.fishing.data.network.NominatimResponse
 import com.example.fishing.data.network.getPolygonPoints
 import com.example.fishing.viewmodel.LocationSearchUiState
-import org.osmdroid.util.GeoPoint
+import com.example.fishing.model.GeoPoint
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

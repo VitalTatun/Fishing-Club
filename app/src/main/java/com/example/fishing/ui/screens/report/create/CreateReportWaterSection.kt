@@ -34,10 +34,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.fishing.R
+import com.example.fishing.model.GeoPoint
 import com.example.fishing.ui.components.FishingBadge
 import com.example.fishing.ui.theme.FishingTheme
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.GeoPoint as OsmGeoPoint
 import org.osmdroid.views.MapView
 
 @Composable
@@ -116,11 +117,11 @@ internal fun MapPreview(
                             true 
                         }
                         controller.setZoom(15.0)
-                        controller.setCenter(location)
+                        controller.setCenter(OsmGeoPoint(location.latitude, location.longitude))
                     }
                 },
                 update = { mapView ->
-                    mapView.controller.setCenter(location)
+                    mapView.controller.setCenter(OsmGeoPoint(location.latitude, location.longitude))
                 },
                 modifier = Modifier.matchParentSize()
             )

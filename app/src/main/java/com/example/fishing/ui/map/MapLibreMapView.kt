@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.example.fishing.model.GeoPoint
 import com.example.fishing.model.MapBounds
 import com.example.fishing.model.MarkerDomain
 import com.example.fishing.ui.components.MarkerShape
@@ -71,16 +72,16 @@ fun MapLibreMapView(
     initialCenterLat: Double? = null,
     initialCenterLng: Double? = null,
     initialZoom: Double = MapStyle.DEFAULT_ZOOM,
-    fallbackCenter: MapLatLng = MapLatLng(
+    fallbackCenter: GeoPoint = GeoPoint(
         MapStyle.DEFAULT_CENTER_LAT,
         MapStyle.DEFAULT_CENTER_LNG
     ),
-    highlightedPolygon: List<MapLatLng>? = null,
-    requestedLocation: MapLatLng? = null,
+    highlightedPolygon: List<GeoPoint>? = null,
+    requestedLocation: GeoPoint? = null,
     onRequestedLocationHandled: () -> Unit = {},
     /** First start without a saved camera: centre on the last known fix. */
     recenterOnFirstFix: Boolean = false,
-    onCameraIdle: (center: MapLatLng, zoom: Double, bounds: MapBounds) -> Unit = { _, _, _ -> },
+    onCameraIdle: (center: GeoPoint, zoom: Double, bounds: MapBounds) -> Unit = { _, _, _ -> },
     trophyColor: Int,
     regularColor: Int,
     trophyIconColor: Int = Color.WHITE
@@ -163,7 +164,7 @@ fun MapLibreMapView(
                 val bounds = controller.currentBounds()
                 val target = camera.target
                 if (bounds != null && target != null) {
-                    currentOnCameraIdle(target.toMapLatLng(), camera.zoom, bounds)
+                    currentOnCameraIdle(target.toGeoPoint(), camera.zoom, bounds)
                 }
             }
 
@@ -183,7 +184,7 @@ fun MapLibreMapView(
             }
 
             val start = if (initialCenterLat != null && initialCenterLng != null) {
-                MapLatLng(initialCenterLat, initialCenterLng)
+                GeoPoint(initialCenterLat, initialCenterLng)
             } else {
                 fallbackCenter
             }
@@ -202,7 +203,7 @@ fun MapLibreMapView(
                     val bounds = controller.currentBounds()
                     val target = camera.target
                     if (bounds != null && target != null) {
-                        currentOnCameraIdle(target.toMapLatLng(), camera.zoom, bounds)
+                        currentOnCameraIdle(target.toGeoPoint(), camera.zoom, bounds)
                     }
                 }
             }
@@ -404,7 +405,7 @@ private fun updateSources(
     markers: List<MarkerDomain>,
     selectedMarkerId: UUID?,
     selectedMarkerDotStyle: Boolean,
-    highlightedPolygon: List<MapLatLng>?
+    highlightedPolygon: List<GeoPoint>?
 ) {
     val publicMarkers = markers.filter { it.isPublic }
     val ownMarkers = markers.filterNot { it.isPublic }
