@@ -84,6 +84,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.osmdroid.android)
+    implementation(libs.maplibre.android.opengl)
 
     // Hilt
     implementation(libs.hilt.android)

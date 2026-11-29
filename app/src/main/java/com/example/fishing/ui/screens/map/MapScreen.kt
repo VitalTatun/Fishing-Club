@@ -24,19 +24,18 @@ import com.example.fishing.model.MapBounds
 import com.example.fishing.model.MarkerDomain
 import com.example.fishing.ui.components.MarkerDrawableUtils
 import com.example.fishing.ui.components.MarkerShape
+import com.example.fishing.ui.map.MapLatLng
+import com.example.fishing.ui.map.MapLibreController
+import com.example.fishing.ui.map.MapLibreMapView
 import com.example.fishing.ui.theme.FishingTheme
 import com.example.fishing.viewmodel.MainViewModel
 import com.example.fishing.viewmodel.filter.ReportFilters
 import java.util.UUID
-import org.osmdroid.events.MapListener
-import org.osmdroid.events.ScrollEvent
-import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
-import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
 @Composable
@@ -60,26 +59,8 @@ fun MapScreen(
     viewportMode: Boolean = true
 ) {
     val context = LocalContext.current
-    val mapView = remember { MapView(context) }
-    var currentViewport by remember(mapView) { mutableStateOf<MapBounds?>(null) }
-
-    // Reports the real viewport to the coordinator. Below the zoom threshold
-    // the coordinator ignores it, and full-map mode does not load viewports.
-    val notifyViewportChange = remember(mapView, viewModel, viewportMode) {
-        {
-            if (viewportMode && mapView.width > 0 && mapView.height > 0) {
-                val box = mapView.boundingBox
-                val viewport = MapBounds(
-                    south = box.latSouth,
-                    north = box.latNorth,
-                    west = box.lonWest,
-                    east = box.lonEast
-                )
-                currentViewport = viewport
-                viewModel?.onMapViewportChanged(viewport, mapView.zoomLevelDouble)
-            }
-        }
-    }
+    val controller = remember { MapLibreController() }
+    var currentViewport by remember { mutableStateOf<MapBounds?>(null) }
 
     val highlightedPolygon by viewModel?.highlightedPolygon?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) }
@@ -91,7 +72,11 @@ fun MapScreen(
     var lastCenterLat by remember { mutableStateOf(viewModel?.mapLastCenterLat) }
     var lastCenterLon by remember { mutableStateOf(viewModel?.mapLastCenterLon) }
     var lastZoom by remember { mutableDoubleStateOf(viewModel?.mapLastZoom ?: 6.0) }
-    var hasInitialLocationBeenSet by remember { mutableStateOf(false) }
+    // Captured before the first camera-idle callback so the fallback centre does
+    // not count as a saved camera and suppress the first-fix recentre.
+    val hasSavedCamera = remember {
+        viewModel?.mapLastCenterLat != null && viewModel?.mapLastCenterLon != null
+    }
 
     val requestedLocation by viewModel?.mapRequestedLocation?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) }
@@ -128,28 +113,12 @@ fun MapScreen(
     val fallbackCenter = remember(displayedMarkers) {
         val validMarkers = displayedMarkers.filter { it.waterLat != 0.0 || it.waterLng != 0.0 }
         if (validMarkers.isNotEmpty()) {
-            GeoPoint(validMarkers.map { it.waterLat }.average(), validMarkers.map { it.waterLng }.average())
+            MapLatLng(
+                latitude = validMarkers.map { it.waterLat }.average(),
+                longitude = validMarkers.map { it.waterLng }.average()
+            )
         } else {
-            GeoPoint(53.9, 27.5667)
-        }
-    }
-
-    DisposableEffect(mapView) {
-        mapView.onResume()
-        onDispose {
-            mapView.onPause()
-            mapView.onDetach()
-        }
-    }
-
-    LaunchedEffect(requestedLocation) {
-        requestedLocation?.let { location ->
-            mapView.controller.animateTo(location, 13.0, 500L)
-            viewModel?.requestMapLocation(null)
-            lastCenterLat = location.latitude
-            lastCenterLon = location.longitude
-            lastZoom = 13.0
-            mapView.post { notifyViewportChange() }
+            MapLatLng(53.9, 27.5667)
         }
     }
 
@@ -158,79 +127,6 @@ fun MapScreen(
     val trophyIconColor = android.graphics.Color.parseColor("#50250A")
 
     var selectedMarkerId by remember { mutableStateOf(initialReportId) }
-
-    val myLocationOverlay = remember(mapView) {
-        MyLocationNewOverlay(GpsMyLocationProvider(context), mapView)
-    }
-
-    DisposableEffect(myLocationOverlay, isLocationEnabled) {
-        if (isLocationEnabled) {
-            myLocationOverlay.enableMyLocation()
-            myLocationOverlay.runOnFirstFix {
-                val location = myLocationOverlay.myLocation
-                if (location != null) {
-                    mapView.post {
-                        if (!hasInitialLocationBeenSet && lastCenterLat == null) {
-                            mapView.controller.animateTo(location)
-                            mapView.controller.setZoom(15.0)
-                            myLocationOverlay.disableFollowLocation()
-                            hasInitialLocationBeenSet = true
-                        }
-                    }
-                }
-            }
-        } else {
-            myLocationOverlay.disableMyLocation()
-            myLocationOverlay.disableFollowLocation()
-        }
-
-        onDispose {
-            myLocationOverlay.disableMyLocation()
-            myLocationOverlay.disableFollowLocation()
-        }
-    }
-
-    LaunchedEffect(mapView) {
-        if (lastCenterLat != null && lastCenterLon != null) {
-            mapView.controller.setCenter(GeoPoint(lastCenterLat!!, lastCenterLon!!))
-            mapView.controller.setZoom(lastZoom)
-            myLocationOverlay.disableFollowLocation()
-            mapView.post { notifyViewportChange() }
-        }
-    }
-
-    LaunchedEffect(mapView, fallbackCenter) {
-        if (lastCenterLat == null && requestedLocation == null) {
-            mapView.controller.setCenter(fallbackCenter)
-            mapView.controller.setZoom(11.0)
-            if (!isLocationEnabled) {
-                lastCenterLat = fallbackCenter.latitude
-                lastCenterLon = fallbackCenter.longitude
-                lastZoom = 11.0
-            }
-            mapView.post { notifyViewportChange() }
-        }
-    }
-
-    DisposableEffect(mapView) {
-        val listener = object : MapListener {
-            override fun onScroll(event: ScrollEvent?): Boolean {
-                val center = mapView.mapCenter
-                lastCenterLat = center.latitude
-                lastCenterLon = center.longitude
-                notifyViewportChange()
-                return true
-            }
-
-            override fun onZoom(event: ZoomEvent?): Boolean {
-                lastZoom = mapView.zoomLevelDouble
-                notifyViewportChange()
-                return true
-            }
-        }
-        mapView.addMapListener(listener)
-        onDispose { mapView.removeMapListener(listener) }
-    }
 
     SideEffect {
         viewModel?.let {
@@ -241,24 +137,43 @@ fun MapScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        OsmMapView(
-            mapView = mapView,
-            myLocationOverlay = myLocationOverlay,
+        MapLibreMapView(
             modifier = Modifier.fillMaxSize(),
             markers = displayedMarkers,
-            highlightedPolygon = highlightedPolygon,
+            controller = controller,
             onMarkerClick = { marker ->
                 viewModel?.setHighlightedPolygon(null)
                 onMarkerClick(marker)
             },
             onMarkerSelected = { selectedMarkerId = it },
             selectedMarkerId = selectedMarkerId,
-            markersInteractive = markersInteractive,
             selectedMarkerDotStyle = selectedMarkerDotStyle,
+            markersInteractive = markersInteractive,
+            isLocationEnabled = isLocationEnabled,
+            initialCenterLat = if (hasSavedCamera) lastCenterLat else null,
+            initialCenterLng = if (hasSavedCamera) lastCenterLon else null,
+            initialZoom = if (hasSavedCamera) lastZoom else 11.0,
+            fallbackCenter = fallbackCenter,
+            highlightedPolygon = highlightedPolygon?.map {
+                MapLatLng(it.latitude, it.longitude)
+            },
+            requestedLocation = requestedLocation?.let {
+                MapLatLng(it.latitude, it.longitude)
+            },
+            onRequestedLocationHandled = { viewModel?.requestMapLocation(null) },
+            recenterOnFirstFix = isLocationEnabled && !hasSavedCamera,
+            onCameraIdle = { center, zoom, bounds ->
+                lastCenterLat = center.latitude
+                lastCenterLon = center.longitude
+                lastZoom = zoom
+                currentViewport = bounds
+                if (viewportMode) {
+                    viewModel?.onMapViewportChanged(bounds, zoom)
+                }
+            },
             trophyColor = trophyColor,
             regularColor = regularColor,
-            trophyIconColor = trophyIconColor,
-            initialZoom = lastZoom
+            trophyIconColor = trophyIconColor
         )
 
         when (
@@ -367,11 +282,10 @@ fun MapScreen(
 
         FloatingActionButton(
             onClick = {
-                val location = myLocationOverlay.myLocation
-                if (location != null) {
-                    mapView.controller.animateTo(location, 15.0, 500L)
-                } else {
-                    myLocationOverlay.enableMyLocation()
+                if (!controller.recenterOnUserLocation()) {
+                    controller.lastKnownLocation(context)?.let { target ->
+                        controller.animateTo(target, 15.0)
+                    }
                 }
             },
             modifier = Modifier
